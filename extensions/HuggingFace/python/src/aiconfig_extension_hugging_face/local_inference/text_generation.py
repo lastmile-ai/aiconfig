@@ -24,6 +24,16 @@ if TYPE_CHECKING:
 
 
 # Step 1: define Helpers
+def should_stream_output(
+    options: Optional[InferenceOptions],
+    completion_data: Dict[str, Any],
+) -> bool:
+    """Return True when runtime options enable streaming and prompt params do not disable it."""
+    runtime_stream_enabled = bool(options and options.stream)
+    prompt_stream_disabled = completion_data.get("stream") is False
+    return runtime_stream_enabled and not prompt_stream_disabled
+
+
 def refine_completion_params(model_settings: Dict[str, Any]) -> Dict[str, Any]:
     """
     Refines the completion params for the HF text generation api. Removes any unsupported params.
@@ -257,10 +267,7 @@ class HuggingFaceTextGenerationTransformer(ParameterizedModelParser):
 
         # if stream enabled in runtime options and config, then stream. Otherwise don't stream.
         streamer = None
-        should_stream = (options.stream if options else False) and (
-            not "stream" in completion_data
-            or completion_data.get("stream") != False
-        )
+        should_stream = should_stream_output(options, completion_data)
         if should_stream:
             tokenizer: AutoTokenizer = AutoTokenizer.from_pretrained(
                 model_name
